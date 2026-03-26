@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prometeon Gestão Estruturada 18.0 Final</title>
+  <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore-compat.js"></script>
+  <style>
+    :root{--bg:#071426;--panel:#0f2238;--line:#244766;--text:#eef5fb;--muted:#9fb6cb;--blue:#4f8cff;--yellow:#d89b16;--red:#c45151;--green:#2d9f5c}
+    *{box-sizing:border-box} body{margin:0;background:linear-gradient(180deg,#06111f,#081729);color:var(--text);font-family:Arial,sans-serif}
+    .wrap{max-width:1280px;margin:auto;padding:16px}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
+    .grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+    @media(max-width:980px){.g2,.g3,.g4{grid-template-columns:1fr}}
+    input,select,textarea,button{font:inherit} input,select,textarea{width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:#0b1d31;color:var(--text)} textarea{min-height:90px}
+    button{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#173a5e;color:#fff;cursor:pointer}
+    button.primary{background:var(--blue)} button.warn{background:#4b3410} button.danger{background:#4d1a1a} button.success{background:#143c23} button.ghost{background:transparent}
+    .row{display:flex;gap:8px;flex-wrap:wrap}.between{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    .small{font-size:12px;color:var(--muted)} .hidden{display:none!important}.pill{display:inline-block;padding:4px 8px;border-radius:999px;background:#0b1d31;border:1px solid var(--line);font-size:11px}
+    .error{padding:10px;border-radius:12px;background:#341515;border:1px solid #6b2d2d;color:#ffd3d3;margin-top:8px}.ok{padding:10px;border-radius:12px;background:#123120;border:1px solid #2d6b3f;color:#c8f7d6;margin-top:8px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tab{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#112c48;cursor:pointer}.tab.active{background:#265d95}
+    .item{background:rgba(0,0,0,.15);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}.kpi{padding:12px;border-radius:14px;background:#0b1d31;border:1px solid var(--line)}.kpi strong{display:block;font-size:24px}
+    .status-aberta{background:#173a5e}.status-em_atendimento{background:#6d4f14}.status-concluida{background:#184b2c}.status-aguardando_material{background:#4b3410}.status-aguardando_parada{background:#4d1a1a}.status-nao_concluida{background:#5b2330}
+    #loading{position:fixed;inset:0;background:rgba(3,10,20,.94);display:flex;align-items:center;justify-content:center;z-index:9999;font-size:18px}
+  </style>
+</head>
+<body>
+<div id="loading">Carregando sistema…</div>
+
+<div class="wrap">
+  <div class="between">
+    <div>
+      <h1>Prometeon Gestão Estruturada 18.0 Final</h1>
+      <div class="small">Configuração guiada do Firebase, bootstrap estável, auto-criação de perfil, pendências, usuários, WhatsApp e histórico.</div>
+    </div>
+    <div id="topbar" class="row hidden">
+      <span id="userTag" class="pill"></span>
+      <button id="btnLogout" class="danger">Sair</button>
+    </div>
+  </div>
+
+  <div id="fatalCard" class="card hidden">
+    <h3>Diagnóstico</h3>
+    <div id="fatalMsg" class="error"></div>
+  </div>
+
+  <div id="setupCard" class="card hidden">
+    <h3>Configuração do Firebase</h3>
+    <div class="small">Cole o JSON do Web App em Project settings → General → Your apps → SDK setup and configuration → Config.</div>
+    <label>firebaseConfig JSON</label>
+    <textarea id="firebaseConfigInput" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}'></textarea>
+    <div class="row">
+      <button id="btnSaveConfig" class="primary">Salvar configuração</button>
+      <button id="btnUseSample" class="ghost">Usar exemplo</button>
+      <button id="btnClearConfig" class="danger">Limpar configuração salva</button>
+    </div>
+    <div id="setupMsg" class="small"></div>
+    <div class="small">Sem a configuração exata do seu projeto, nenhum arquivo com config fixo é confiável.</div>
+  </div>
+
+  <div id="authCard" class="card hidden">
+    <div class="row">
+      <button id="authTabLogin" class="primary">Entrar</button>
+      <button id="authTabBootstrap" class="ghost">Primeiro acesso</button>
+      <button id="authTabSetup" class="ghost">Configuração Firebase</button>
+    </div>
+
+    <div id="loginBox">
+      <h3>Acesso</h3>
+      <div class="grid g2">
+        <div><label>Email</label><input id="authEmail" type="email"></div>
+        <div><label>Senha</label><input id="authPass" type="password"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnLogin" class="primary">Entrar</button>
+        <button id="btnResetPassword" class="ghost">Resetar senha</button>
+      </div>
+      <div id="authMsg" class="small"></div>
+    </div>
+
+    <div id="bootstrapBox" class="hidden">
+      <h3>Primeiro acesso</h3>
+      <div class="small">Cria o gestor global inicial no Authentication e no Firestore.</div>
+      <div class="grid g3">
+        <div><label>Nome</label><input id="bootName"></div>
+        <div><label>Email</label><input id="bootEmail" type="email"></div>
+        <div><label>Senha</label><input id="bootPass" type="password"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnBootstrap" class="primary">Criar gestor global inicial</button>
+      </div>
+      <div id="bootMsg" class="small"></div>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card">
+      <div class="between">
+        <div>
+          <h3>Painel</h3>
+          <div id="scopeInfo" class="small"></div>
+        </div>
+        <div class="row">
+          <button id="btnSendSummaryWA" class="warn">Enviar resumo no WhatsApp</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="dashboard">Dashboard</button>
+      <button class="tab" data-tab="pendencias">Pendências</button>
+      <button class="tab" data-tab="usuarios">Usuários</button>
+      <button class="tab" data-tab="estrutura">Estrutura</button>
+      <button class="tab" data-tab="historico">Histórico</button>
+    </div>
+
+    <div id="tab-dashboard">
+      <div class="card">
+        <h3>Indicadores</h3>
+        <div id="kpis" class="grid g4"></div>
+        <div id="alerts"></div>
+      </div>
+    </div>
+
+    <div id="tab-pendencias" class="hidden">
+      <div class="card">
+        <h3>Nova pendência</h3>
+        <div class="grid g4">
+          <div><label>Título</label><input id="taskTitle"></div>
+          <div><label>Setor</label><select id="taskSetor"></select></div>
+          <div><label>Área</label><select id="taskArea"></select></div>
+          <div><label>Máquina</label><input id="taskMachine"></div>
+        </div>
+        <div class="grid g4">
+          <div><label>Status</label><select id="taskStatus">
+            <option value="aberta">Aberta</option>
+            <option value="em_atendimento">Em atendimento</option>
+            <option value="concluida">Concluída</option>
+            <option value="aguardando_material">Aguardando material</option>
+            <option value="aguardando_parada">Aguardando parada</option>
+            <option value="nao_concluida">Não concluída</option>
+          </select></div>
+          <div><label>Horas</label><input id="taskHours" type="number" step="0.5" value="1"></div>
+          <div><label>Esforço</label><select id="taskEffort">
+            <option value="1">Leve</option><option value="2">Moderado</option><option value="3">Pesado</option><option value="4">Muito pesado</option>
+          </select></div>
+          <div><label>&nbsp;</label><button id="btnSaveTask" class="primary">Salvar pendência</button></div>
+        </div>
+        <label>Observação</label>
+        <textarea id="taskNote"></textarea>
+      </div>
+      <div class="card">
+        <h3>Lista de pendências</h3>
+        <div id="taskList"></div>
+      </div>
+    </div>
+
+    <div id="tab-usuarios" class="hidden">
+      <div class="card">
+        <h3>Usuários</h3>
+        <div id="userCreateBox">
+          <div class="grid g4">
+            <div><label>Nome</label><input id="newUserName"></div>
+            <div><label>Email</label><input id="newUserEmail" type="email"></div>
+            <div><label>Senha</label><input id="newUserPass" type="password"></div>
+            <div><label>Perfil</label><select id="newUserRole">
+              <option value="manutentor">Manutentor</option><option value="gestor_area">Gestor área</option><option value="gestor_global">Gestor global</option>
+            </select></div>
+          </div>
+          <div class="grid g2">
+            <div><label>Setor principal</label><select id="newUserSetor"></select></div>
+            <div><label>Área principal</label><select id="newUserArea"></select></div>
+          </div>
+          <div class="row" style="margin-top:8px"><button id="btnCreateUser" class="primary">Criar usuário</button></div>
+          <div id="createUserMsg" class="small"></div>
+        </div>
+        <div id="userList"></div>
+      </div>
+    </div>
+
+    <div id="tab-estrutura" class="hidden">
+      <div class="card">
+        <h3>Estrutura</h3>
+        <div class="grid g3">
+          <div>
+            <label>Novo setor</label>
+            <input id="newSetorNome" placeholder="Ex.: UPGR">
+            <div class="row" style="margin-top:8px"><button id="btnSaveSetor">Salvar setor</button></div>
+          </div>
+          <div>
+            <label>Setor da área</label>
+            <select id="newAreaSetor"></select>
+            <label>Nova área</label>
+            <input id="newAreaNome" placeholder="Ex.: Cortadeiras">
+            <div class="row" style="margin-top:8px"><button id="btnSaveArea">Salvar área</button></div>
+          </div>
+          <div>
+            <label>Carga inicial automática</label>
+            <div class="small">Cria UPA, UPGR e áreas base.</div>
+            <div class="row" style="margin-top:8px"><button id="btnSeedBase" class="warn">Inserir base inicial</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-historico" class="hidden">
+      <div class="card"><h3>Histórico</h3><div id="historyList"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "prometeon_firebase_config_v1";
+let auth = null, db = null, secondaryAuth = null, firebaseReady = false, dataBound = false;
+const $ = id => document.getElementById(id);
+
+const state = {user:null, profile:null, setores:[], areas:[], tasks:[], users:[], history:[]};
+
+function hideLoading(){ $("loading").style.display = "none"; }
+function esc(s){ return String(s || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function setMsg(id,msg,ok=false){ const el=$(id); if(!el) return; el.textContent=msg; el.style.color = ok ? "#9ff0b1" : "#ffb2b2"; }
+function showFatal(msg){ $("fatalCard").classList.remove("hidden"); $("fatalMsg").textContent = msg; hideLoading(); }
+function showSetup(){ $("setupCard").classList.remove("hidden"); $("authCard").classList.add("hidden"); $("app").classList.add("hidden"); $("topbar").classList.add("hidden"); hideLoading(); }
+function showAuth(login=true){ $("setupCard").classList.add("hidden"); $("authCard").classList.remove("hidden"); $("app").classList.add("hidden"); $("topbar").classList.add("hidden"); $("loginBox").classList.toggle("hidden", !login); $("bootstrapBox").classList.toggle("hidden", login); hideLoading(); }
+function showApp(){ $("setupCard").classList.add("hidden"); $("authCard").classList.add("hidden"); $("app").classList.remove("hidden"); $("topbar").classList.remove("hidden"); hideLoading(); }
+function statusLabel(v){ return ({aberta:"Aberta",em_atendimento:"Em atendimento",concluida:"Concluída",aguardando_material:"Aguardando material",aguardando_parada:"Aguardando parada",nao_concluida:"Não concluída"})[v]||v||"-"; }
+function isGlobal(){ return state.profile?.role === "gestor_global"; }
+function isAreaManager(){ return state.profile?.role === "gestor_area"; }
+function sortByNome(arr){ return arr.slice().sort((a,b)=>String(a.nome||a.name||"").localeCompare(String(b.nome||b.name||""),"pt-BR")); }
+function fill(el,arr,placeholder){ el.innerHTML = "<option value=''>"+placeholder+"</option>" + arr.map(x=>"<option value='"+x.id+"'>"+esc(x.nome||x.name)+"</option>").join(""); }
+function wa(text){ window.open("https://wa.me/?text="+encodeURIComponent(text), "_blank"); }
+function saveConfig(obj){ localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); }
+function getConfig(){ try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); } catch { return null; } }
+function clearConfig(){ localStorage.removeItem(STORAGE_KEY); }
+function must(v,msg){ if(!v) throw new Error(msg); return v; }
+
+window.addEventListener("error", e => showFatal("Erro JavaScript: " + e.message));
+window.addEventListener("unhandledrejection", e => showFatal("Promise rejeitada: " + (e.reason?.message || e.reason || "erro desconhecido")));
+
+document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click", ()=>applyTab(btn.dataset.tab)));
+function applyTab(tab){
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  const btn=document.querySelector(".tab[data-tab='"+tab+"']");
+  if(btn) btn.classList.add("active");
+  ["dashboard","pendencias","usuarios","estrutura","historico"].forEach(id=>$("tab-"+id).classList.toggle("hidden", id!==tab));
+}
+
+$("authTabLogin").onclick = ()=>showAuth(true);
+$("authTabBootstrap").onclick = ()=>showAuth(false);
+$("authTabSetup").onclick = ()=>showSetup();
+
+$("btnUseSample").onclick = ()=>{
+  $("firebaseConfigInput").value = JSON.stringify({
+    apiKey:"COLE_AQUI",
+    authDomain:"SEU_PROJETO.firebaseapp.com",
+    projectId:"SEU_PROJECT_ID",
+    storageBucket:"SEU_PROJETO.firebasestorage.app",
+    messagingSenderId:"SEU_SENDER_ID",
+    appId:"SEU_APP_ID"
+  }, null, 2);
+};
+
+$("btnClearConfig").onclick = ()=>{ clearConfig(); setMsg("setupMsg","Configuração removida."); };
+$("btnSaveConfig").onclick = async ()=>{
+  try{
+    const obj = JSON.parse($("firebaseConfigInput").value.trim());
+    ["apiKey","authDomain","projectId","storageBucket","messagingSenderId","appId"].forEach(k=>must(obj[k],"Campo ausente: "+k));
+    saveConfig(obj);
+    setMsg("setupMsg","Configuração salva.", true);
+    await startFirebase();
+  }catch(e){ setMsg("setupMsg", e.message || String(e)); }
+};
+
+$("btnLogin").onclick = async ()=>{
+  try{
+    must(firebaseReady, "Firebase não iniciado.");
+    await auth.signInWithEmailAndPassword($("authEmail").value.trim(), $("authPass").value);
+    setMsg("authMsg","Login realizado.", true);
+  }catch(e){ setMsg("authMsg", e.message || String(e)); }
+};
+
+$("btnResetPassword").onclick = async ()=>{
+  try{
+    must(firebaseReady, "Firebase não iniciado.");
+    const email = $("authEmail").value.trim();
+    must(email, "Informe o email.");
+    await auth.sendPasswordResetEmail(email);
+    setMsg("authMsg","Email de redefinição enviado.", true);
+  }catch(e){ setMsg("authMsg", e.message || String(e)); }
+};
+
+$("btnBootstrap").onclick = async ()=>{
+  try{
+    must(firebaseReady, "Firebase não iniciado.");
+    const name = $("bootName").value.trim();
+    const email = $("bootEmail").value.trim();
+    const pass = $("bootPass").value;
+    must(name, "Informe o nome."); must(email, "Informe o email."); must(pass.length >= 6, "Senha mínima: 6 caracteres.");
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    await db.collection("users").doc(cred.user.uid).set({
+      uid: cred.user.uid, name, email, role: "gestor_global", setorPrincipalId: "", areaPrincipalId: "", active: true,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, {merge:true});
+    setMsg("bootMsg","Gestor global criado com sucesso.", true);
+  }catch(e){ setMsg("bootMsg", e.message || String(e)); }
+};
+
+$("btnLogout").onclick = ()=>auth.signOut();
+
+async function ensureUserProfile(user){
+  const ref = db.collection("users").doc(user.uid);
+  const snap = await ref.get();
+  if(snap.exists){
+    const data = snap.data() || {};
+    if(data.active !== true) throw new Error("Usuário desativado no Firestore.");
+    return {id:snap.id, ...data};
+  }
+  const totalUsers = await db.collection("users").limit(1).get();
+  const profile = {
+    uid: user.uid,
+    name: user.displayName || user.email?.split("@")[0] || "Usuário",
+    email: user.email || "",
+    role: totalUsers.empty ? "gestor_global" : "manutentor",
+    setorPrincipalId: "",
+    areaPrincipalId: "",
+    active: true,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  await ref.set(profile, {merge:true});
+  return {id:user.uid, ...profile};
+}
+
+function renderTop(){
+  $("userTag").textContent = `${state.profile?.name || state.user?.email || ""} • ${state.profile?.role || ""}`;
+  $("scopeInfo").textContent = isGlobal() ? "Gestor global: cria usuários, estrutura e controla tudo." : isAreaManager() ? "Gestor de área: opera pendências e acompanha." : "Manutentor: cria pendências e atualiza status.";
+  $("userCreateBox").classList.toggle("hidden", !isGlobal());
+}
+function renderDashboard(){
+  const total = state.tasks.length, abertas = state.tasks.filter(t=>t.status==="aberta").length, concl = state.tasks.filter(t=>t.status==="concluida").length, nao = state.tasks.filter(t=>t.status==="nao_concluida").length;
+  $("kpis").innerHTML = `<div class="kpi"><div class="small">Pendências totais</div><strong>${total}</strong></div><div class="kpi"><div class="small">Abertas</div><strong>${abertas}</strong></div><div class="kpi"><div class="small">Concluídas</div><strong>${concl}</strong></div><div class="kpi"><div class="small">Não concluídas</div><strong>${nao}</strong></div>`;
+  const alerts = [], ag = state.tasks.filter(t=>t.status==="aguardando_material").length;
+  if(nao>0) alerts.push(`Há ${nao} pendências não concluídas.`);
+  if(ag>0) alerts.push(`Há ${ag} pendências aguardando material.`);
+  $("alerts").innerHTML = alerts.length ? alerts.map(a=>`<div class="error">${esc(a)}</div>`).join("") : `<div class="ok">Sem alertas críticos.</div>`;
+}
+function renderTasks(){
+  $("taskList").innerHTML = state.tasks.map(t=>`<div class="item"><div class="between"><div><strong>${esc(t.title)}</strong><div class="small">${esc(t.setor||"")} • ${esc(t.area||"")} • ${esc(t.machine||"")}</div><div class="small">${esc(t.note||"")}</div></div><div class="row"><span class="pill status-${t.status||"aberta"}">${esc(statusLabel(t.status))}</span><button class="warn" onclick="sendTaskWA('${t.id}')">WhatsApp</button></div></div><div class="row" style="margin-top:8px"><button onclick="setTaskStatus('${t.id}','aberta')">Aberta</button><button onclick="setTaskStatus('${t.id}','em_atendimento')">Atendimento</button><button onclick="setTaskStatus('${t.id}','concluida')">Concluir</button><button onclick="setTaskStatus('${t.id}','aguardando_material')">Material</button><button onclick="setTaskStatus('${t.id}','aguardando_parada')">Parada</button><button onclick="setTaskStatus('${t.id}','nao_concluida')">Não concluída</button></div></div>`).join("") || `<div class="small">Nenhuma pendência.</div>`;
+}
+function renderUsers(){
+  $("userList").innerHTML = state.users.map(u=>`<div class="item"><div class="between"><div><strong>${esc(u.name||"-")}</strong><div class="small">${esc(u.email||"-")} • ${esc(u.role||"-")}</div></div><div class="row"><span class="pill">${u.active===true?"Ativo":"Inativo"}</span></div></div></div>`).join("") || `<div class="small">Nenhum usuário.</div>`;
+}
+function renderHistory(){
+  $("historyList").innerHTML = state.history.map(h=>`<div class="item"><strong>${esc(h.title||h.type||"Registro")}</strong><div class="small">${esc(h.userName||"-")} • ${new Date(h.createdAt?.toDate ? h.createdAt.toDate() : h.createdAt || Date.now()).toLocaleString("pt-BR")}</div></div>`).join("") || `<div class="small">Sem histórico.</div>`;
+}
+
+window.sendTaskWA = function(id){
+  const t = state.tasks.find(x=>x.id===id); if(!t) return;
+  wa(`Pendência\nTítulo: ${t.title||"-"}\nSetor: ${t.setor||"-"}\nÁrea: ${t.area||"-"}\nMáquina: ${t.machine||"-"}\nStatus: ${statusLabel(t.status||"aberta")}\nObservação: ${t.note||"-"}`);
+};
+window.setTaskStatus = async function(id,status){
+  try{
+    await db.collection("tasks").doc(id).update({status, statusUpdatedByUid: state.user.uid, statusUpdatedByName: state.profile?.name || state.user.email, updatedAt: firebase.firestore.FieldValue.serverTimestamp()});
+    await db.collection("history").add({type:"task_status", taskId:id, status, userUid: state.user.uid, userName: state.profile?.name || state.user.email, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+  }catch(e){ showFatal("Falha ao atualizar status: " + (e.message || e)); }
+};
+
+$("btnSaveTask").onclick = async ()=>{
+  try{
+    const title = $("taskTitle").value.trim(), setorId = $("taskSetor").value, areaId = $("taskArea").value, machine = $("taskMachine").value.trim();
+    must(title, "Informe o título."); must(setorId, "Selecione o setor."); must(areaId, "Selecione a área.");
+    const setor = state.setores.find(s=>s.id===setorId)?.nome || "", area = state.areas.find(a=>a.id===areaId)?.nome || "";
+    await db.collection("tasks").add({
+      title, setorId, setor, areaId, area, machine,
+      status: $("taskStatus").value, hours: Number($("taskHours").value || 1), effort: Number($("taskEffort").value || 1), note: $("taskNote").value.trim(),
+      createdByUid: state.user.uid, createdByName: state.profile?.name || state.user.email,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await db.collection("history").add({type:"task_create", title, userUid: state.user.uid, userName: state.profile?.name || state.user.email, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    $("taskTitle").value=""; $("taskMachine").value=""; $("taskNote").value="";
+  }catch(e){ showFatal("Falha ao salvar pendência: " + (e.message || e)); }
+};
+
+$("btnCreateUser").onclick = async ()=>{
+  try{
+    must(isGlobal(), "Somente gestor global cria usuário.");
+    const name = $("newUserName").value.trim(), email = $("newUserEmail").value.trim(), pass = $("newUserPass").value, role = $("newUserRole").value;
+    const setorPrincipalId = $("newUserSetor").value, areaPrincipalId = $("newUserArea").value;
+    must(name, "Informe o nome."); must(email, "Informe o email."); must(pass.length >= 6, "Senha mínima: 6 caracteres.");
+    const cred = await secondaryAuth.createUserWithEmailAndPassword(email, pass);
+    await db.collection("users").doc(cred.user.uid).set({uid: cred.user.uid, name, email, role, setorPrincipalId, areaPrincipalId, active: true, createdAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true});
+    await secondaryAuth.signOut();
+    setMsg("createUserMsg","Usuário criado com sucesso.", true);
+  }catch(e){ setMsg("createUserMsg", e.message || String(e)); }
+};
+
+$("btnSaveSetor").onclick = async ()=>{
+  try{
+    must(isGlobal(), "Somente gestor global altera estrutura.");
+    const nome = $("newSetorNome").value.trim(); must(nome, "Informe o setor.");
+    await db.collection("setores").add({nome, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    $("newSetorNome").value = "";
+  }catch(e){ showFatal("Falha ao salvar setor: " + (e.message || e)); }
+};
+
+$("btnSaveArea").onclick = async ()=>{
+  try{
+    must(isGlobal(), "Somente gestor global altera estrutura.");
+    const setorId = $("newAreaSetor").value, nome = $("newAreaNome").value.trim();
+    must(setorId, "Selecione o setor."); must(nome, "Informe a área.");
+    await db.collection("areas").add({nome, setorId, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    $("newAreaNome").value = "";
+  }catch(e){ showFatal("Falha ao salvar área: " + (e.message || e)); }
+};
+
+$("btnSeedBase").onclick = async ()=>{
+  try{
+    must(isGlobal(), "Somente gestor global.");
+    const existing = await db.collection("setores").limit(1).get();
+    if(!existing.empty) return;
+    const s1 = await db.collection("setores").add({nome:"UPGR", createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    const s2 = await db.collection("setores").add({nome:"UPA", createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    for(const [setorId,nome] of [[s1.id,"Confecção"],[s1.id,"Cortadeiras"],[s1.id,"Frisos"],[s1.id,"Vulcanização"],[s2.id,"Confecção"],[s2.id,"Vulcanização"]]){
+      await db.collection("areas").add({setorId, nome, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    }
+  }catch(e){ showFatal("Falha ao inserir base: " + (e.message || e)); }
+};
+
+$("btnSendSummaryWA").onclick = ()=>{ const total=state.tasks.length, abertas=state.tasks.filter(t=>t.status==="aberta").length, concl=state.tasks.filter(t=>t.status==="concluida").length; wa(`Resumo Prometeon\nTotal de pendências: ${total}\nAbertas: ${abertas}\nConcluídas: ${concl}`); };
+
+async function bindData(){
+  if(dataBound) return;
+  dataBound = true;
+  db.collection("setores").onSnapshot(s=>{ state.setores = s.docs.map(d=>({id:d.id, ...d.data()})); fill($("taskSetor"), sortByNome(state.setores), "Selecione setor"); fill($("newUserSetor"), sortByNome(state.setores), "Selecione setor"); fill($("newAreaSetor"), sortByNome(state.setores), "Selecione setor"); }, e=>showFatal("Falha em setores: " + e.message));
+  db.collection("areas").onSnapshot(s=>{ state.areas = s.docs.map(d=>({id:d.id, ...d.data()})); }, e=>showFatal("Falha em áreas: " + e.message));
+  db.collection("tasks").orderBy("createdAt","desc").onSnapshot(s=>{ state.tasks = s.docs.map(d=>({id:d.id, ...d.data()})); renderTasks(); renderDashboard(); }, e=>showFatal("Falha em tasks: " + e.message));
+  db.collection("users").onSnapshot(s=>{ state.users = s.docs.map(d=>({id:d.id, ...d.data()})); renderUsers(); }, e=>showFatal("Falha em users: " + e.message));
+  db.collection("history").orderBy("createdAt","desc").limit(50).onSnapshot(s=>{ state.history = s.docs.map(d=>({id:d.id, ...d.data()})); renderHistory(); }, e=>showFatal("Falha em history: " + e.message));
+}
+
+$("taskSetor").onchange = ()=>fill($("taskArea"), state.areas.filter(a=>a.setorId === $("taskSetor").value), "Selecione área");
+$("newUserSetor").onchange = ()=>fill($("newUserArea"), state.areas.filter(a=>a.setorId === $("newUserSetor").value), "Selecione área");
+
+async function startFirebase(){
+  const cfg = getConfig();
+  if(!cfg){ showSetup(); return; }
+  try{
+    if(!firebase.apps.length){
+      firebase.initializeApp(cfg);
+      firebase.initializeApp(cfg, "secondary");
+    }
+    auth = firebase.auth();
+    db = firebase.firestore();
+    secondaryAuth = firebase.app("secondary").auth();
+    firebaseReady = true;
+
+    auth.onAuthStateChanged(async user=>{
+      try{
+        if(!user){ state.user = null; state.profile = null; showAuth(true); return; }
+        state.user = user;
+        state.profile = await ensureUserProfile(user);
+        showApp(); renderTop(); renderDashboard(); bindData();
+      }catch(e){ showFatal("Falha no fluxo de autenticação: " + (e.message || e)); }
+    });
+
+    showAuth(true);
+  }catch(e){
+    showFatal("Falha ao iniciar Firebase. Verifique a configuração. " + (e.message || e));
+  }
+}
+
+(function init(){
+  hideLoading();
+  const cfg = getConfig();
+  $("firebaseConfigInput").value = cfg ? JSON.stringify(cfg, null, 2) : "";
+  startFirebase();
+})();
+</script>
+</body>
+</html>
